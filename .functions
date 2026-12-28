@@ -566,3 +566,18 @@ function prune() {
 function find_lib() {
   cmake --find-package -DNAME="$@" -DCOMPILER_ID=GNU -DLANGUAGE=C -DMODE=EXIST
 }
+
+
+# Use the personal gh config inside personal projects and dotfiles
+_switch_gh_config() {
+  case "$PWD" in
+    "$HOME/projects/personal/"* | "$HOME/dotfiles/"*)
+      export GH_CONFIG_DIR="$HOME/.config/gh-personal"
+      ;;
+    *)
+      # only unset it if we set it, so a manual export survives a cd
+      [ "$GH_CONFIG_DIR" = "$HOME/.config/gh-personal" ] && unset GH_CONFIG_DIR
+      ;;
+  esac
+}
+PROMPT_COMMAND="_switch_gh_config${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
