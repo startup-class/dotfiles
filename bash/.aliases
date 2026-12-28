@@ -76,9 +76,6 @@ alias sudo='sudo '
 # Gzip-enabled `curl`
 alias gurl='curl --compressed'
 
-# Get week number
-alias week='date +%V'
-
 # Stopwatch
 alias timer='echo "Timer started. Stop with Ctrl-D." && date && time cat && date'
 
