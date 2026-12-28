@@ -1,189 +1,65 @@
-#!/bin/bash
-
-# this symlinks all the dotfiles (and .vim/) to ~/
-# it also symlinks ~/bin for easy updating
-
-# this is safe to run multiple times and will prompt you about anything unclear
-
-
-# this is a messy edit of alrra's nice work here:
-#   https://raw.githubusercontent.com/alrra/dotfiles/master/os/create_symbolic_links.sh
-#   it should and needs to be improved to be less of a hack.
-
-
-
-# jump down to line ~140 for the start.
-
-
-
+#!/usr/bin/env bash
 #
-# utils !!!
+# Symlinks the dotfiles into ~ with GNU Stow (`brew install stow`).
 #
+# Every top-level directory except init/ is a stow package whose contents
+# mirror ~, e.g. zellij/.config/zellij/config.kdl → ~/.config/zellij/config.kdl.
+# Stow's options (target, no folding) live in .stowrc.
+#
+#   ./symlink-setup.sh              link every package; safe to re-run
+#   ./symlink-setup.sh -n           dry run: show what would change
+#   ./symlink-setup.sh --adopt      move conflicting files from ~ into the repo, then link them
+#   ./symlink-setup.sh -D vim       unlink a package
+#
+# Options and package names are passed to stow; with no package names, every package is used.
 
+set -euo pipefail
 
-answer_is_yes() {
-    [[ "$REPLY" =~ ^[Yy]$ ]] \
-        && return 0 \
-        || return 1
-}
+cd "$(dirname "${BASH_SOURCE[0]}")"
 
-ask() {
-    print_question "$1"
-    read
-}
+if ! command -v stow >/dev/null 2>&1; then
+    echo "stow is not installed: brew install stow" >&2
+    exit 1
+fi
 
-ask_for_confirmation() {
-    print_question "$1 (y/n) "
-    read -n 1
-    printf "\n"
-}
+options=()
+packages=()
+simulate=false
+for arg in "$@"; do
+    case "$arg" in
+        -n|--no|--simulate) options+=("$arg"); simulate=true ;;
+        -*) options+=("$arg") ;;
+        *)  packages+=("${arg%/}") ;;
+    esac
+done
 
-ask_for_sudo() {
-
-    # Ask for the administrator password upfront
-    sudo -v
-
-    # Update existing `sudo` time stamp until this script has finished
-    # https://gist.github.com/cowboy/3118588
-    while true; do
-        sudo -n true
-        sleep 60
-        kill -0 "$$" || exit
-    done &> /dev/null &
-
-}
-
-cmd_exists() {
-    [ -x "$(command -v "$1")" ] \
-        && printf 0 \
-        || printf 1
-}
-
-execute() {
-    $1 &> /dev/null
-    print_result $? "${2:-$1}"
-}
-
-get_answer() {
-    printf "$REPLY"
-}
-
-get_os() {
-
-    declare -r OS_NAME="$(uname -s)"
-    local os=""
-
-    if [ "$OS_NAME" == "Darwin" ]; then
-        os="osx"
-    elif [ "$OS_NAME" == "Linux" ] && [ -e "/etc/lsb-release" ]; then
-        os="ubuntu"
+# The pre-stow version of this script made absolute links from ~ into the repo
+# root (~/.bashrc → dotfiles/.bashrc). Stow won't replace links it didn't make,
+# so remove them, keeping the ones to untracked local files like .extrarc.
+for link in "$HOME"/.[!.]* "$HOME"/*; do
+    [ -L "$link" ] || continue
+    target="$(readlink "$link")"
+    case "$target" in "$PWD"/*) ;; *) continue ;; esac
+    git check-ignore -q "$target" 2>/dev/null && continue
+    if $simulate; then
+        echo "would remove old link $link → $target"
+    else
+        rm "$link"
+        echo "removed old link $link → $target"
     fi
+done
 
-    printf "%s" "$os"
-
-}
-
-is_git_repository() {
-    [ "$(git rev-parse &>/dev/null; printf $?)" -eq 0 ] \
-        && return 0 \
-        || return 1
-}
-
-mkd() {
-    if [ -n "$1" ]; then
-        if [ -e "$1" ]; then
-            if [ ! -d "$1" ]; then
-                print_error "$1 - a file with the same name already exists!"
-            else
-                print_success "$1"
-            fi
-        else
-            execute "mkdir -p $1" "$1"
-        fi
-    fi
-}
-
-print_error() {
-    # Print output in red
-    printf "\e[0;31m  [✖] $1 $2\e[0m\n"
-}
-
-print_info() {
-    # Print output in purple
-    printf "\n\e[0;35m $1\e[0m\n\n"
-}
-
-print_question() {
-    # Print output in yellow
-    printf "\e[0;33m  [?] $1\e[0m"
-}
-
-print_result() {
-    [ $1 -eq 0 ] \
-        && print_success "$2" \
-        || print_error "$2"
-
-    [ "$3" == "true" ] && [ $1 -ne 0 ] \
-        && exit
-}
-
-print_success() {
-    # Print output in green
-    printf "\e[0;32m  [✔] $1\e[0m\n"
-}
-
-
-
-
-
-
-#
-# actual symlink stuff
-#
-
-
-# finds all .dotfiles in this folder
-declare -a FILES_TO_SYMLINK=$(find . -type f -maxdepth 1 -name ".*" -not -name .DS_Store -not -name .git -not -name .osx | sed -e 's|//|/|' | sed -e 's|./.|.|')
-FILES_TO_SYMLINK="$FILES_TO_SYMLINK .vim bin .config/fish .config/Code/User" # add in vim, binaries, and vscode config
-
-
-# - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - -
-
-main() {
-
-    local i=""
-    local sourceFile=""
-    local targetFile=""
-
-    for i in ${FILES_TO_SYMLINK[@]}; do
-
-        sourceFile="$(pwd)/$i"
-        targetFile="$HOME/$(printf "%s" "$i" | sed "s/.*\/\(.*\)/\1/g")"
-
-        if [ -e "$targetFile" ]; then
-            if [ "$(readlink "$targetFile")" != "$sourceFile" ]; then
-
-                ask_for_confirmation "'$targetFile' already exists, do you want to overwrite it?"
-                if answer_is_yes; then
-                    rm -rf "$targetFile"
-                    execute "ln -fs $sourceFile $targetFile" "$targetFile → $sourceFile"
-                    print_success "$targetFile → $sourceFile"
-                else
-                    ask_for_confirmation "copy $targetFile? it will overwrite the local one"
-                    if answer_is_yes; then
-                        execute "cp $targetFile $sourceFile"
-                        print_success "copied $sourceFile to $targetFile"
-                    else
-                        print_error "$targetFile → $sourceFile"
-                    fi
-                fi
-            fi
-        else
-            execute "ln -fs $sourceFile $targetFile" "$targetFile → $sourceFile"
-        fi
-
+if [ ${#packages[@]} -eq 0 ]; then
+    for dir in */; do
+        dir="${dir%/}"
+        [ "$dir" = init ] && continue
+        packages+=("$dir")
     done
+fi
 
-}
-
-main
+if ! stow --restow ${options[@]+"${options[@]}"} "${packages[@]}"; then
+    echo >&2
+    echo "Nothing was linked. To resolve conflicts with real files in ~, either move them" >&2
+    echo "aside, or re-run with --adopt to move them into the repo and review with git diff." >&2
+    exit 1
+fi

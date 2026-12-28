@@ -1,0 +1,16 @@
+onboarding = false
+
+[keys]
+prefix = "ctrl+a"
+
+[[keys.command]]
+key = "prefix+e"
+type = "shell"
+command = "herdr plugin action invoke ttt.editor.open-worktree"
+description = "open TTT editor"
+
+[ui.toast]
+delivery = "system"
+
+[ui.sound]
+enabled = true

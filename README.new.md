@@ -7,6 +7,7 @@ Personal macOS dotfiles for shell configuration, development tools, and producti
 ```bash
 git clone https://github.com/gaviriar/dotfiles.git ~/dotfiles/ricardogaviria
 cd ~/dotfiles/ricardogaviria
+brew install stow
 ./symlink-setup.sh
 ```
 
@@ -14,7 +15,28 @@ cd ~/dotfiles/ricardogaviria
 
 ---
 
+## 📦 Repository Layout
+
+Dotfiles are linked into `~` with [GNU Stow](https://www.gnu.org/software/stow/). Each top-level
+directory (except `init/`) is a package whose contents mirror `~`:
+
+| Package | Contains | Linked to |
+|---------|----------|-----------|
+| `bash/` | `.bash_profile`, `.bashrc`, `.path`, `.exports`, `.aliases`, `.functions`, `.bash_prompt`, `.inputrc` … | `~/` |
+| `git/` | `.gitconfig`, `.gitconfig.personal`, `.config/git/ignore` | `~/`, `~/.config/git/` |
+| `vim/` | `.vimrc`, `.vim/` | `~/` |
+| `zellij/` | `.config/zellij/config.kdl` | `~/.config/zellij/` |
+| `vscode/` | `Library/Application Support/Code/User/settings.json` | VS Code's macOS settings dir |
+| `homebrew/`, `screen/`, `hg/` | `.Brewfile`, `.screenrc`, `.hgignore` | `~/` |
+
+To track a new tool's config, create `<tool>/` with the same path the file has under `~`
+(e.g. `starship/.config/starship.toml`), move the file in, and re-run `./symlink-setup.sh`.
+
+---
+
 ## 📁 File Organization Guide
+
+> The shell files below live in `bash/`; the tool configs in their own package.
 
 ### 🎯 Core Shell Files (Load Order)
 
@@ -176,15 +198,13 @@ cd ~/dotfiles/ricardogaviria
 ### 🛠️ Installation Scripts
 
 #### `symlink-setup.sh` — **Deploy Dotfiles**
-- Symlinks all dotfiles to `~` directory
-- **Run this:** After cloning repo or changing files
+- Stows every package into `~` (options in `.stowrc`); safe to re-run
+- `-n` dry run, `--adopt` takes over files already in `~`, `-D <package>` unlinks
+- **Run this:** After cloning the repo or adding a file to a package
 
 #### `setup-a-new-machine.sh` — **New Machine Setup**
 - Complete setup for a fresh macOS install
 - Installs tools and configures system
-
-#### `bootstrap.sh` — **Quick Bootstrap**
-- Pulls latest changes and copies files
 
 #### `brew.sh` — **Homebrew Packages**
 - Installs all Homebrew formulas and casks

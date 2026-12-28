@@ -15,11 +15,11 @@ Thumbs.db
 .Trashes
 
 # Vim plugins which can be downloaded at the machine
-.vim/plugged/**
-.vim/swaps/*
-.vim/undo
+**/.vim/plugged/
+**/.vim/swaps/
+**/.vim/undo
 # netrw's directory history records local paths
-.vim/.netrwhist
+**/.vim/.netrwhist
 
 # git credential file
 .gitconfig.local
