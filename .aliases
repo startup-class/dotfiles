@@ -117,12 +117,19 @@ command -v sha1sum > /dev/null || alias sha1sum="shasum"
 #[ -e "${jscbin}" ] && alias jsc="${jscbin}"
 #unset jscbin
 
-# Creat pbcopy alias for linux machines
-# @todo: there is a problem here, need to figure out what it is! 
-if ! which pbcopy > /dev/null; then
+# Create pbcopy/pbpaste aliases on Linux, using whichever clipboard tool exists:
+# wl-clipboard under Wayland, otherwise xclip or xsel under X11.
+if ! command -v pbcopy >/dev/null 2>&1; then
+  if [ -n "$WAYLAND_DISPLAY" ] && command -v wl-copy >/dev/null 2>&1; then
+    alias pbcopy='wl-copy'
+    alias pbpaste='wl-paste --no-newline'
+  elif command -v xclip >/dev/null 2>&1; then
     alias pbcopy='xclip -selection clipboard'
     alias pbpaste='xclip -selection clipboard -o'
-    echo 'pbcopy created' 
+  elif command -v xsel >/dev/null 2>&1; then
+    alias pbcopy='xsel --clipboard --input'
+    alias pbpaste='xsel --clipboard --output'
+  fi
 fi
 
 # Trim new lines and copy to clipboard

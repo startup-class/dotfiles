@@ -63,8 +63,9 @@ export PROMPT_COMMAND="history -a; history -c; history -r; $PROMPT_COMMAND"
 # ^ the only downside with this is [up] on the readline will go over all history not just this bash session.
 
 # Ad tab completion for many Bash commands.
-if [ -f "$(brew --prefix)/etc/profile.d/bash_completion.sh" ]; then
-    source "$(brew --prefix)/etc/profile.d/bash_completion.sh";
+# HOMEBREW_PREFIX comes from `brew shellenv` in .path; it is empty without brew.
+if [ -n "$HOMEBREW_PREFIX" ] && [ -f "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh" ]; then
+    source "$HOMEBREW_PREFIX/etc/profile.d/bash_completion.sh";
 elif [ -f /etc/bash_completion ]; then
     source /etc/bash_completion;
 elif [ -f /usr/local/etc/bash_completion ]; then
@@ -109,7 +110,7 @@ fi
 # TODO: This should be moved to .config/autostart
 # See https://specifications.freedesktop.org/desktop-entry-spec/latest/ar01s06.html
 # for more information
-if [ "$(expr substr $(uname -s) 1 5)" == "Linux" ]; then
+if [ "$(uname -s)" = "Linux" ]; then
     if type setxkbmap >/dev/null 2>&1; then
             setxkbmap -layout us -option ctrl:nocaps 2>/dev/null
     fi  

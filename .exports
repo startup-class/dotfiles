@@ -1,6 +1,6 @@
-# Make emacs the default editor
+# Make vim the default editor
 export VISUAL='vim'
-export EDITOR='$VISIAL'
+export EDITOR="$VISUAL"
 
 # Larger bash history (allow 32³ entries; default is 500)
 export HISTSIZE=32768
@@ -43,14 +43,19 @@ export HOMEBREW_CASK_OPTS="--appdir=/Applications"
 
 
 # Locales
-
-LANG="en_US.UTF-8"
-LC_COLLATE="de_CH.UTF-8"
-LC_CTYPE="en_US.UTF-8"
-LC_MESSAGES="en_US.UTF-8"
-LC_MONETARY="de_CH.UTF-8"
-LC_NUMERIC="de_CH.UTF-8"
-LC_TIME="de_CH.UTF-8"
+# English text, Swiss formats. Each variable is only exported if `locale -a` lists
+# the locale, so machines without it generated (common on Linux) get no setlocale
+# warnings. Names are compared case-insensitively without dashes, since Linux lists
+# en_US.UTF-8 as en_US.utf8; the system's own spelling is the one exported.
+available_locales="$(locale -a 2>/dev/null)"
+for pair in LANG=en_US.UTF-8 LC_CTYPE=en_US.UTF-8 LC_MESSAGES=en_US.UTF-8 \
+            LC_COLLATE=de_CH.UTF-8 LC_MONETARY=de_CH.UTF-8 LC_NUMERIC=de_CH.UTF-8 LC_TIME=de_CH.UTF-8; do
+  name="$(printf '%s\n' "$available_locales" | awk -v want="${pair#*=}" '
+    function norm(s) { s = tolower(s); gsub(/-/, "", s); return s }
+    norm($0) == norm(want) { print; exit }')"
+  [ -n "$name" ] && export "${pair%%=*}=$name"
+done
+unset available_locales pair name
 
 ## Avoid __pycache__ directories in my python projects directory
 export PYTHONPYCACHEPREFIX=/tmp/pycache
